@@ -325,6 +325,14 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                 .map((p) => p.text)
                 .join("");
 
+              const orderedParts =
+                message.role === "user"
+                  ? [
+                      ...message.parts.filter((p) => p.type === "file"),
+                      ...message.parts.filter((p) => p.type !== "file"),
+                    ]
+                  : message.parts;
+
               return (
                 <Message
                   key={message.id}
@@ -341,7 +349,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                             : "w-full text-[15px] leading-relaxed"
                         }
                       >
-                        {message.parts.map((part, index) => {
+                        {orderedParts.map((part, index) => {
                           if (part.type === "text") {
                             if (message.role === "user") {
                               return (
