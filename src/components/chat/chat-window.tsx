@@ -151,6 +151,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
   const [imageModel, setImageModel] = useState<string>("huggingface/qwen-image-2-1");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [isEditingImage, setIsEditingImage] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [freshImageMsgId, setFreshImageMsgId] = useState<string | null>(null);
 
@@ -180,17 +181,27 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
     if (status === "ready" && !isGeneratingImage) textareaRef.current?.focus();
   }, [status, isGeneratingImage]);
 
-  const generateImageInChat = async (prompt: string) => {
+  const generateImageInChat = async (prompt: string, attachedFiles: FileUIPart[] = []) => {
+    const imageAttachment = attachedFiles.find(
+      (f) => f.mediaType?.startsWith("image/") || f.url?.startsWith("data:image/"),
+    );
+
+    const userParts: UIMessage["parts"] = [{ type: "text", text: prompt }];
+    if (imageAttachment) {
+      userParts.push(imageAttachment);
+    }
+
     const userMessage: UIMessage = {
       id: crypto.randomUUID(),
       role: "user",
-      parts: [{ type: "text", text: prompt }],
+      parts: userParts,
     };
 
     const withUser = [...messages, userMessage];
     setMessages(withUser);
     saveThreadMessages(threadId, withUser);
     onThreadsChanged();
+    setIsEditingImage(Boolean(imageAttachment));
     setIsGeneratingImage(true);
 
     try {
@@ -199,9 +210,10 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt,
-          model: imageModel,
+          model: imageAttachment ? "huggingface/qwen-image-2-1" : imageModel,
           aspect_ratio: aspectRatio,
           resolution: "1k",
+          ...(imageAttachment?.url ? { image: imageAttachment.url } : {}),
         }),
       });
 
@@ -237,6 +249,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
       toast.error(err instanceof Error ? err.message : "Failed to generate image.");
     } finally {
       setIsGeneratingImage(false);
+      setIsEditingImage(false);
     }
   };
 
@@ -249,10 +262,10 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
 
     if (mode === "image") {
       if (!text) {
-        toast.error("Please enter a prompt to generate an image.");
+        toast.error("Please enter a prompt to generate or edit an image.");
         return;
       }
-      void generateImageInChat(text);
+      void generateImageInChat(text, files);
       return;
     }
 
@@ -440,7 +453,9 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
               <div className="w-full space-y-2.5">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <WandSparklesIcon className="size-3.5 animate-pulse" />
-                  <Shimmer className="text-sm font-medium">Creating image…</Shimmer>
+                  <Shimmer className="text-sm font-medium">
+                    {isEditingImage ? "Editing image…" : "Creating image…"}
+                  </Shimmer>
                 </div>
                 <div
                   className={`image-skeleton-sweep relative w-full overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-muted via-accent/40 to-secondary shadow-xs ${aspectClassFor(
@@ -493,21 +508,21 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
           />
           <PromptInputFooter className="justify-between pt-1">
             <PromptInputTools className="flex-nowrap items-center gap-1.5 overflow-x-auto">
-              {mode === "chat" ? (
-                <PromptInputActionMenu>
-                  <PromptInputActionMenuTrigger
-                    tooltip="Attach files or images"
-                    aria-label="Attach files or images"
-                    className="size-8 shrink-0 rounded-full border border-border/70 bg-muted/50 text-foreground hover:bg-muted"
-                  >
-                    <PlusIcon className="size-4" />
-                  </PromptInputActionMenuTrigger>
-                  <PromptInputActionMenuContent>
-                    <PromptInputActionAddAttachments label="Upload files or images" />
-                    <PromptInputActionAddScreenshot label="Capture screenshot" />
-                  </PromptInputActionMenuContent>
-                </PromptInputActionMenu>
-              ) : null}
+              <PromptInputActionMenu>
+                <PromptInputActionMenuTrigger
+                  tooltip={mode === "image" ? "Upload image to edit" : "Attach files or images"}
+                  aria-label="Attach files or images"
+                  className="size-8 shrink-0 rounded-full border border-border/70 bg-muted/50 text-foreground hover:bg-muted"
+                >
+                  <PlusIcon className="size-4" />
+                </PromptInputActionMenuTrigger>
+                <PromptInputActionMenuContent>
+                  <PromptInputActionAddAttachments
+                    label={mode === "image" ? "Upload image to edit" : "Upload files or images"}
+                  />
+                  <PromptInputActionAddScreenshot label="Capture screenshot" />
+                </PromptInputActionMenuContent>
+              </PromptInputActionMenu>
 
               <PromptInputSelect
                 value={mode}

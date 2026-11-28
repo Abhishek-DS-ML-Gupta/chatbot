@@ -1,5 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Client } from "@gradio/client";
+import { Client, handle_file } from "@gradio/client";
+
+async function imageInputToBlob(imageInput: string): Promise<Blob> {
+  const dataMatch = imageInput.match(/^data:([^;]+);base64,(.+)$/);
+  if (dataMatch?.[2]) {
+    const mime = dataMatch[1] || "image/png";
+    const buffer = Buffer.from(dataMatch[2], "base64");
+    return new Blob([buffer], { type: mime });
+  }
+  const res = await fetch(imageInput);
+  if (!res.ok) {
+    throw new Error("Could not load input image for editing.");
+  }
+  return await res.blob();
+}
 
 export const Route = createFileRoute("/api/images")({
   server: {
@@ -11,6 +25,7 @@ export const Route = createFileRoute("/api/images")({
           aspect_ratio?: string;
           model?: string;
           negative_prompt?: string;
+          image?: string;
         };
         try {
           payload = (await request.json()) as typeof payload;
@@ -25,11 +40,12 @@ export const Route = createFileRoute("/api/images")({
 
         const model = payload.model?.trim() || "huggingface/qwen-image-2-1";
         const aspectRatio = payload.aspect_ratio || "16:9";
+        const inputImage = payload.image?.trim();
 
         // ====================================================================
-        // 1. Hugging Face Spaces (Dreamshaper 8 & Qwen Image 2.1)
+        // 1. Hugging Face Spaces (Qwen Image 2.1 Generate/Edit & Dreamshaper 8)
         // ====================================================================
-        const isQwenSpace = model.includes("qwen-image");
+        const isQwenSpace = model.includes("qwen-image") || Boolean(inputImage);
         if (model.includes("huggingface") || model.includes("dreamshaper") || isQwenSpace) {
           const hfSpace = isQwenSpace
             ? "AbhishekGGG/qwen-image-2-1"
@@ -47,7 +63,17 @@ export const Route = createFileRoute("/api/images")({
             );
 
             let result: { data?: unknown[] };
-            if (isQwenSpace) {
+            if (isQwenSpace && inputImage) {
+              const imageBlob = await imageInputToBlob(inputImage);
+              result = (await app.predict("/edit_image", [
+                handle_file(imageBlob),
+                prompt,
+                payload.negative_prompt || "",
+                42,
+                true,
+                20,
+              ])) as { data?: unknown[] };
+            } else if (isQwenSpace) {
               // qwen-image-2-1 /generate_image accepts Literal['512', '768', '1024', '1280', '1536']
               let qwenWidth = "1024";
               let qwenHeight = "1024";
