@@ -4,6 +4,7 @@ import { inflateSync } from "node:zlib";
 import mammoth from "mammoth";
 import { extractText } from "unpdf";
 import { streamGatewayChat } from "@/lib/chat/responses";
+import type { McpServerConfig } from "@/lib/mcp/types";
 
 interface RawPart {
   type?: string;
@@ -176,9 +177,12 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let payload: { messages?: unknown };
+        let payload: { messages?: unknown; mcpServers?: McpServerConfig[] };
         try {
-          payload = (await request.json()) as { messages?: unknown };
+          payload = (await request.json()) as {
+            messages?: unknown;
+            mcpServers?: McpServerConfig[];
+          };
         } catch {
           return Response.json({ error: "Invalid request body" }, { status: 400 });
         }
@@ -285,7 +289,8 @@ export const Route = createFileRoute("/api/chat")({
 
         const uiMessages = messages as unknown as UIMessage[];
         const modelMessages = await convertToModelMessages(uiMessages);
-        return streamGatewayChat(request, modelMessages, uiMessages);
+        const mcpServers = Array.isArray(payload.mcpServers) ? payload.mcpServers : undefined;
+        return await streamGatewayChat(request, modelMessages, uiMessages, undefined, mcpServers);
       },
     },
   },

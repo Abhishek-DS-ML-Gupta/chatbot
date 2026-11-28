@@ -37,6 +37,7 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { loadEnabledMcpServers } from "@/lib/mcp/store";
 import { saveThreadMessages } from "@/lib/threads";
 import mortagiIcon from "@/assets/mortagi.svg";
 import {
@@ -145,7 +146,16 @@ function AttachmentPreviewHeader() {
 }
 
 export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: ChatWindowProps) {
-  const transport = useMemo(() => new DefaultChatTransport({ api: "/api/chat" }), []);
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: "/api/chat",
+        body: () => ({
+          mcpServers: loadEnabledMcpServers(),
+        }),
+      }),
+    [],
+  );
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [mode, setMode] = useState<ComposerMode>("chat");
   const [imageModel, setImageModel] = useState<string>("huggingface/qwen-image-2-1");
