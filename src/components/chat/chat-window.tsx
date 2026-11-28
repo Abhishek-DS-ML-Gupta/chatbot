@@ -21,6 +21,7 @@ import {
   PromptInputActionMenu,
   PromptInputActionMenuContent,
   PromptInputActionMenuTrigger,
+  PromptInputButton,
   PromptInputFooter,
   PromptInputHeader,
   PromptInputSelect,
@@ -49,6 +50,7 @@ import {
   FileTextIcon,
   ImageIcon,
   MessageSquareTextIcon,
+  MicIcon,
   PlusIcon,
   RatioIcon,
   SquareIcon,
@@ -178,6 +180,106 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
   useEffect(() => {
     if (status === "ready" && !isGeneratingImage) textareaRef.current?.focus();
   }, [status, isGeneratingImage]);
+
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current?.state === "recording") {
+        mediaRecorderRef.current.stop();
+      }
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  const appendTranscriptToInput = (transcript: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const current = el.value;
+    const separator = current.trim().length > 0 && !/\s$/.test(current) ? " " : "";
+    el.value = `${current}${separator}${transcript}`;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.focus();
+  };
+
+  const handleToggleRecording = async () => {
+    if (isRecording) {
+      mediaRecorderRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast.error("Voice recording is not supported in this browser.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const mimeType =
+        ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) =>
+          MediaRecorder.isTypeSupported(type),
+        ) ?? "";
+
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+        setIsRecording(false);
+
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        if (chunks.length === 0) return;
+
+        const actualType = recorder.mimeType || mimeType || "audio/webm";
+        const ext = actualType.includes("mp4") ? "m4a" : "webm";
+        const audioBlob = new Blob(chunks, { type: actualType });
+        const formData = new FormData();
+        formData.append("file", new File([audioBlob], `voice.${ext}`, { type: actualType }));
+
+        setIsTranscribing(true);
+        try {
+          const response = await fetch("/api/transcribe", {
+            method: "POST",
+            body: formData,
+          });
+          const data = (await response.json()) as { text?: string; error?: string };
+          if (!response.ok || data.error) {
+            throw new Error(data.error || "Transcription failed.");
+          }
+          if (data.text) {
+            appendTranscriptToInput(data.text);
+          } else {
+            toast.info("No speech detected in recording.");
+          }
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Failed to transcribe audio.");
+        } finally {
+          setIsTranscribing(false);
+        }
+      };
+
+      recorder.start();
+      setIsRecording(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Microphone access denied.");
+    }
+  };
 
   const generateImageInChat = async (prompt: string, attachedFiles: FileUIPart[] = []) => {
     const imageAttachment = attachedFiles.find(
@@ -634,21 +736,50 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
               ) : null}
             </PromptInputTools>
 
-            <PromptInputSubmit
-              status={effectiveStatus}
-              className="size-8 rounded-full shadow-xs transition-transform active:scale-95"
-              onStop={() => {
-                if (!isGeneratingImage) void stop();
-              }}
-            >
-              {effectiveStatus === "submitted" ? (
-                <Spinner className="size-4" />
-              ) : effectiveStatus === "streaming" ? (
-                <SquareIcon className="size-3.5 fill-current" />
-              ) : (
-                <ArrowUpIcon className="size-4" />
-              )}
-            </PromptInputSubmit>
+            <div className="flex items-center gap-1.5">
+              <PromptInputButton
+                type="button"
+                tooltip={
+                  isTranscribing
+                    ? "Transcribing audio…"
+                    : isRecording
+                      ? "Stop recording"
+                      : "Voice input (Groq Whisper)"
+                }
+                aria-label={isRecording ? "Stop recording" : "Voice input"}
+                disabled={isTranscribing || isGeneratingImage}
+                onClick={() => void handleToggleRecording()}
+                className={`size-8 rounded-full border transition-all ${
+                  isRecording
+                    ? "animate-pulse border-destructive/50 bg-destructive/15 text-destructive hover:bg-destructive/20"
+                    : "border-border/70 bg-muted/50 text-foreground hover:bg-muted"
+                }`}
+              >
+                {isTranscribing ? (
+                  <Spinner className="size-3.5" />
+                ) : isRecording ? (
+                  <SquareIcon className="size-3 fill-current" />
+                ) : (
+                  <MicIcon className="size-4" />
+                )}
+              </PromptInputButton>
+
+              <PromptInputSubmit
+                status={effectiveStatus}
+                className="size-8 rounded-full shadow-xs transition-transform active:scale-95"
+                onStop={() => {
+                  if (!isGeneratingImage) void stop();
+                }}
+              >
+                {effectiveStatus === "submitted" ? (
+                  <Spinner className="size-4" />
+                ) : effectiveStatus === "streaming" ? (
+                  <SquareIcon className="size-3.5 fill-current" />
+                ) : (
+                  <ArrowUpIcon className="size-4" />
+                )}
+              </PromptInputSubmit>
+            </div>
           </PromptInputFooter>
         </PromptInput>
       </div>
