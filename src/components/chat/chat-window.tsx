@@ -53,6 +53,7 @@ import {
   RatioIcon,
   SquareIcon,
   WandSparklesIcon,
+  WrenchIcon,
   XIcon,
 } from "lucide-react";
 
@@ -436,6 +437,45 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                                     Download
                                   </Button>
                                 </div>
+                              </div>
+                            );
+                          }
+                          if (
+                            part.type === "dynamic-tool" ||
+                            (typeof part.type === "string" && part.type.startsWith("tool-"))
+                          ) {
+                            const toolPart = part as unknown as {
+                              type: string;
+                              toolName?: string;
+                              state?: string;
+                            };
+                            const name =
+                              toolPart.toolName ||
+                              (toolPart.type.startsWith("tool-")
+                                ? toolPart.type.slice(5)
+                                : "mcp_tool");
+                            const done = toolPart.state === "output-available";
+                            const failed = toolPart.state === "output-error";
+                            return (
+                              <div
+                                key={index}
+                                className="inline-flex w-fit items-center gap-2 rounded-full border border-border/80 bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground"
+                              >
+                                {done ? (
+                                  <CheckIcon className="size-3 text-emerald-600" />
+                                ) : failed ? (
+                                  <XIcon className="size-3 text-destructive" />
+                                ) : (
+                                  <Spinner className="size-3" />
+                                )}
+                                <WrenchIcon className="size-3" />
+                                <span>
+                                  {done
+                                    ? `Used MCP tool: ${name}`
+                                    : failed
+                                      ? `MCP tool failed: ${name}`
+                                      : `Calling MCP tool: ${name}…`}
+                                </span>
                               </div>
                             );
                           }
