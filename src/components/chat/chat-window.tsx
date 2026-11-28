@@ -65,19 +65,6 @@ interface ChatWindowProps {
 
 type ComposerMode = "chat" | "image";
 
-const CHAT_SUGGESTIONS = [
-  "Explain quantum computing simply",
-  "Summarize an uploaded document or photo",
-  "Plan a 3-day trip to Kyoto",
-  "Ideas for a weekend AI project",
-];
-
-const IMAGE_SUGGESTIONS = [
-  "Photorealistic fox in an autumn forest, golden hour",
-  "Minimalist glass cabin in snowy Norwegian fjords",
-  "Futuristic Tokyo street market with neon rain reflections",
-];
-
 const IMAGE_MODELS = [
   { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1" },
   { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8" },
@@ -316,13 +303,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
       <Conversation className="flex-1">
         <ConversationContent className="mx-auto w-full max-w-3xl gap-6 px-4 py-6 md:py-8">
           {messages.length === 0 ? (
-            <EmptyState
-              mode={mode}
-              onPick={(text) => {
-                if (mode === "image") void generateImageInChat(text);
-                else void sendMessage({ text });
-              }}
-            />
+            <EmptyState mode={mode} />
           ) : (
             messages.map((message, messageIndex) => {
               const isStreamingThis =
@@ -670,23 +651,12 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
             </PromptInputSubmit>
           </PromptInputFooter>
         </PromptInput>
-        <p className="mt-2 text-center text-xs text-muted-foreground">
-          Mortagi can make mistakes. Check important information.
-        </p>
       </div>
     </div>
   );
 }
 
-function EmptyState({
-  mode,
-  onPick,
-}: {
-  mode: ComposerMode;
-  onPick: (text: string) => void;
-}) {
-  const suggestions = mode === "image" ? IMAGE_SUGGESTIONS : CHAT_SUGGESTIONS;
-
+function EmptyState({ mode }: { mode: ComposerMode }) {
   return (
     <div className="flex size-full flex-col items-center justify-center gap-6 py-16 text-center animate-in fade-in duration-300">
       <div className="grid size-20 place-items-center rounded-2xl border border-border bg-card p-2 shadow-composer">
@@ -705,18 +675,6 @@ function EmptyState({
             ? "Describe any scene — Mortagi generates visuals right here in chat."
             : "Ask anything, upload docs or images, or switch to Image mode below."}
         </p>
-      </div>
-      <div className="flex max-w-lg flex-wrap items-center justify-center gap-2">
-        {suggestions.map((text) => (
-          <button
-            key={text}
-            type="button"
-            onClick={() => onPick(text)}
-            className="rounded-full border border-border bg-card px-4 py-2 text-xs font-medium text-foreground shadow-2xs transition-all hover:-translate-y-0.5 hover:border-foreground/20 hover:bg-accent"
-          >
-            {text}
-          </button>
-        ))}
       </div>
     </div>
   );
