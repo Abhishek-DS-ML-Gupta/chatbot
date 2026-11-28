@@ -74,15 +74,15 @@ export const Route = createFileRoute("/api/images")({
                 20,
               ])) as { data?: unknown[] };
             } else if (isQwenSpace) {
-              // qwen-image-2-1 /generate_image accepts Literal['512', '768', '1024', '1280', '1536']
-              let qwenWidth = "1024";
-              let qwenHeight = "1024";
+              // qwen-image-2-1 /generate_image expects numeric choices: [512, 768, 1024, 1280, 1536]
+              let qwenWidth = 1024;
+              let qwenHeight = 1024;
               if (aspectRatio === "16:9") {
-                qwenWidth = "1280";
-                qwenHeight = "768";
+                qwenWidth = 1280;
+                qwenHeight = 768;
               } else if (aspectRatio === "9:16") {
-                qwenWidth = "768";
-                qwenHeight = "1280";
+                qwenWidth = 768;
+                qwenHeight = 1280;
               }
 
               result = (await app.predict("/generate_image", [
