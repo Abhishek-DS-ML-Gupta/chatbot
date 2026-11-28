@@ -83,6 +83,10 @@ export async function streamGatewayChat(
     return result.toUIMessageStreamResponse({
       sendReasoning: true,
       originalMessages,
+      onError: (error) => {
+        if (error instanceof Error) return error.message;
+        return typeof error === "string" ? error : "An error occurred while generating the response.";
+      },
       onFinish: async ({ messages: completedMessages }) => {
         try {
           const finalMessage = completedMessages.at(-1);

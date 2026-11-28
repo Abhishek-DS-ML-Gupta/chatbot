@@ -245,10 +245,12 @@ export class McpManager {
         })
         .filter(Boolean);
 
-      if (textParts.length > 0) {
-        return textParts.join("\n");
+      const rawOutput = textParts.length > 0 ? textParts.join("\n") : JSON.stringify(result);
+      const maxChars = 12_000;
+      if (rawOutput.length > maxChars) {
+        return `${rawOutput.slice(0, maxChars)}\n\n[Truncated ${rawOutput.length - maxChars} characters to fit model token limit]`;
       }
-      return JSON.stringify(result);
+      return rawOutput;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return JSON.stringify({ error: message });
