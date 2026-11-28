@@ -541,7 +541,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
             placeholder={
               mode === "image"
                 ? "Describe the image you want to create…"
-                : "Ask anything, or attach a file / image…"
+                : "Ask Mortagi"
             }
             className="min-h-[56px] text-[15px]"
           />
