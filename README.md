@@ -1,122 +1,131 @@
-# MORTAGI — Intelligent AI Companion & Image Studio
+# MORTAGI — Unified AI Chat, Vision, Docs & Image Workspace
 
-A modern, production-grade personal AI workspace designed for ultra-fast conversational intelligence, photorealistic image creation, and secure multi-user collaboration.
+A modern, ChatGPT-style full-stack AI workspace built with **TanStack Start**, **Nitro**, **React 19**, **Tailwind CSS v4**, **Groq AI**, **Hugging Face ZeroGPU Spaces**, **Cloudflare Workers AI**, and **Supabase**.
+
+Mortagi brings conversational AI, document & image Q&A, and multi-model image generation together inside a **single unified chat window**.
 
 ---
 
-## 🌟 Highlights
+## 🌟 Features
 
-- ⚡ **Ultra-Fast AI Streaming:** Powered by Groq's high-performance inference engine (`openai/gpt-oss-120b`) via the Vercel AI SDK.
-- 🎨 **Multi-Model Image Studio:**
-  - **Hugging Face ZeroGPU:** Native `@gradio/client` integration with custom Space deployment (`Lykon/dreamshaper-8`).
-  - **Cloudflare Workers AI:** Multi-model generation supporting `@cf/black-forest-labs/flux-1-schnell` and Kling v3.
-  - Multi-aspect ratio control (`16:9`, `1:1`, `9:16`) and prompt refinement.
-- 🔐 **Robust Authentication:**
-  - Email/Password signups & logins.
-  - 1-Click Google OAuth 2.0 integration.
-  - Official `@supabase/server` token verification & session persistence.
-- 🗄️ **Full Database & Storage:**
-  - PostgreSQL schema with Row-Level Security (RLS) policies for user isolation.
-  - Auto-trigger on signup for user profiles.
-  - Dedicated Supabase Storage bucket (`mortagi-files`) for attachments and private user files.
-- 🌐 **Modern Full-Stack Architecture:** Built on [TanStack Start](https://tanstack.com/start) + [Nitro](https://nitro.build/) + [Vite](https://vite.dev/) with zero vendor lock-in.
+- 💬 **ChatGPT-Style Single-Window Workspace (`/dashboard`):**
+  - Left sidebar with **New chat**, date-grouped conversation history (`Today`, `Yesterday`, `Previous 7 days`, etc.) stored privately in browser `localStorage`, and a live **User Profile Card**.
+  - Animated `mortagi.svg` bot avatar, glassmorphic header bar, and Account Settings (`/account`) with Google/Email provider details.
+- ⚡ **Ultra-Fast Streaming & Typewriter Animation:**
+  - Powered by Groq (`openai/gpt-oss-120b`) via the Vercel AI SDK (`@ai-sdk/openai`, `@ai-sdk/react`).
+  - Smooth word/block reveal animation with a circular streaming caret (`Streamdown` `isAnimating`, `animated`, `caret="circle"`).
+- 📎 **Upload Any File, Document, Screenshot, or Image (`+` Menu & Drag-and-Drop):**
+  - **Images:** Visual inspection on the server via Cloudflare Workers AI (`@cf/meta/llama-3.2-11b-vision-instruct`) passed directly to Groq for accurate Q&A.
+  - **PDFs (`.pdf`):** Full multi-page text extraction using `unpdf` (with compressed stream fallback).
+  - **Word Documents (`.docx`):** Full text extraction using `mammoth`.
+  - **Code & Text Files:** `.txt`, `.md`, `.csv`, `.json`, `.ts`, `.tsx`, `.js`, `.py`, `.sql`, `.html`, `.css`, `.yaml`, etc.
+- 🎨 **Inline Image Generation & Progressive Reveal Animation:**
+  - Switch between **Chat** and **Image** modes directly from the inline dropdown in the chat sender field (plus standalone `/images` studio).
+  - **Models:**
+    - **Qwen Image 2.1** (`AbhishekGGG/qwen-image-2-1` on Hugging Face ZeroGPU — default)
+    - **Dreamshaper 8** (`AbhishekGGG/Lykon-dreamshaper-8` on Hugging Face ZeroGPU)
+    - **Flux Schnell** (`@cf/black-forest-labs/flux-1-schnell` via Cloudflare Workers AI)
+  - Multi-aspect ratio support (`16:9`, `1:1`, `9:16`), frosted shimmer skeleton while generating, top-to-bottom progressive unblur reveal, and 1-click download.
+- 🔐 **Authentication & Profiles:**
+  - Supabase Auth with Email/Password and Google OAuth 2.0.
+  - Server-side utilities powered by `@supabase/server` and `@supabase/supabase-js`.
 
 ---
 
 ## 🛠️ Tech Stack
 
-| Category | Technology |
+| Layer | Technology |
 |---|---|
-| **Full-Stack Framework** | [TanStack Start](https://tanstack.com/start) (Full-stack React with SSR & Server Functions) |
-| **Server Engine** | [Nitro](https://nitro.build/) & Vite |
-| **Language** | TypeScript (Strict mode) |
-| **Styling & UI** | Tailwind CSS v4, Radix UI Primitives, Lucide Icons |
-| **Conversational AI** | Groq AI Cloud (`openai/gpt-oss-120b`) via `@ai-sdk/openai` & Vercel AI SDK |
-| **Image AI** | Hugging Face ZeroGPU Gradio Space (`@gradio/client`), Cloudflare Workers AI |
-| **Database & Auth** | Supabase (PostgreSQL, GoTrue Auth, Storage, `@supabase/server`) |
-| **Package Manager** | Bun / npm |
+| **Framework** | [TanStack Start](https://tanstack.com/start) (Full-stack React + SSR + Server Routes) |
+| **Server / Bundler** | [Nitro](https://nitro.build/) & Vite 8 |
+| **Language** | TypeScript |
+| **UI & Styling** | Tailwind CSS v4, Radix UI, Lucide Icons, AI Elements (`src/components/ai-elements/`) |
+| **Chat Streaming** | Groq AI (`openai/gpt-oss-120b`), Vercel AI SDK, Streamdown |
+| **Document Parsing** | `unpdf` (PDF), `mammoth` (DOCX), Node `zlib` |
+| **Vision & Image AI** | `@gradio/client` (Hugging Face Spaces), Cloudflare Workers AI (`@cf/meta/llama-3.2-11b-vision-instruct`, `@cf/black-forest-labs/flux-1-schnell`) |
+| **Auth & Storage** | Supabase Auth & Profiles (`@supabase/supabase-js`, `@supabase/server`), browser `localStorage` threads |
 
 ---
 
 ## 📁 Project Structure
 
 ```text
-├── drizzle/                  # Drizzle ORM migrations
-│   └── migrations/           # SQL migration history
-├── public/                   # Static assets (favicons, robots.txt)
+├── drizzle/
+│   └── migrations/           # SQL migration files
+├── public/                   # Static assets (favicon.png, robots.txt)
 ├── src/
-│   ├── components/           # Reusable UI components & AI Elements
-│   │   ├── ai-elements/      # Chat composers, message views, action bars
-│   │   └── ui/               # Radix UI + Tailwind design primitives
-│   ├── integrations/         # External service integrations
+│   ├── assets/
+│   │   └── mortagi.svg       # Animated Mortagi bot icon
+│   ├── components/
+│   │   ├── ai-elements/      # PromptInput, Conversation, Message, Shimmer primitives
+│   │   ├── chat/
+│   │   │   ├── chat-shell.tsx    # Sidebar + Header + ChatWindow layout
+│   │   │   ├── chat-window.tsx   # Unified Chat/Image composer, attachments, animations
+│   │   │   └── thread-sidebar.tsx# Thread history + bottom user profile card
+│   │   └── ui/               # Radix UI + Tailwind primitives
+│   ├── integrations/
 │   │   └── supabase/         # Browser client, server admin client, auth middleware
-│   ├── lib/                  # Application state, chat helpers & contexts
-│   │   ├── auth-context.tsx  # React authentication provider
-│   │   ├── cloud-chat.ts     # Supabase chat history & message persistence
-│   │   └── profile.ts        # User profile resolution
-│   ├── routes/               # File-based routing (TanStack Router)
-│   │   ├── _authenticated/   # Protected routes (/dashboard, /account)
-│   │   ├── api/              # Server-side API endpoints
-│   │   │   ├── chat.ts       # Streaming AI chat endpoint (Groq)
-│   │   │   └── images.ts     # Image generation endpoint (Hugging Face / Cloudflare)
-│   │   ├── auth.tsx          # Login & signup page (Email + Google OAuth)
-│   │   ├── chat.$threadId.tsx# Interactive chat conversation view
-│   │   ├── images.tsx        # Image Generation Studio UI
-│   │   └── __root.tsx        # Root HTML document & shell layout
-│   └── styles.css            # Global CSS & Tailwind design tokens
+│   ├── lib/
+│   │   ├── chat/responses.ts # Groq streaming helper & system prompt
+│   │   ├── auth-context.tsx  # Supabase auth session provider
+│   │   ├── profile.ts        # Profile loader
+│   │   └── threads.ts        # Browser localStorage thread & message store
+│   ├── routes/
+│   │   ├── _authenticated/
+│   │   │   ├── dashboard.tsx # Main ChatGPT-style single-window workspace
+│   │   │   ├── account.tsx   # User profile card & sign-out page
+│   │   │   └── route.tsx     # Auth guard
+│   │   ├── api/
+│   │   │   ├── chat.ts       # Groq chat + PDF/DOCX/file/vision extraction endpoint
+│   │   │   └── images.ts     # Hugging Face Gradio & Cloudflare image generation endpoint
+│   │   ├── auth.tsx          # Email & Google OAuth sign-in/sign-up page
+│   │   ├── chat.$threadId.tsx# Direct thread route
+│   │   ├── images.tsx        # Standalone Image Studio route
+│   │   ├── index.tsx         # Splash redirect (/dashboard or /auth)
+│   │   └── __root.tsx        # Root HTML shell + QueryClient + AuthProvider + TooltipProvider
+│   └── styles.css            # Design tokens & ChatGPT-style skeleton/reveal animations
 ├── supabase/
-│   ├── schema.sql            # Complete PostgreSQL database schema & RLS policies
-│   └── config.toml           # Supabase CLI project configuration
-├── vite.config.ts            # Native Vite + TanStack Start + Nitro configuration
-├── .env.example              # Sample environment variables reference
-└── package.json              # Dependencies and project scripts
+│   ├── schema.sql            # PostgreSQL schema, triggers, RLS policies & storage bucket
+│   └── config.toml           # Supabase project config
+├── vite.config.ts            # Vite + TanStack Start + Nitro configuration
+├── .env.example              # Environment variable template
+└── package.json              # Scripts and dependencies
 ```
 
 ---
 
-## 🚀 Quickstart: Local Development
+## 🚀 Local Development Setup
 
 ### 1. Prerequisites
-- **Node.js** (v20+) or **Bun** (v1.2+) installed.
-- Free accounts on:
-  - [Groq Console](https://console.groq.com) (for LLM API Key)
-  - [Supabase](https://supabase.com) (for Auth & Database)
-  - [Hugging Face](https://huggingface.co) (optional, for Image Generation)
-  - [Cloudflare](https://dash.cloudflare.com) (optional, for Cloudflare AI images)
+- **Bun** (v1.2+) or **Node.js** (v20+)
+- Accounts / API keys for:
+  - [Groq Console](https://console.groq.com) (`GROQ_API_KEY`)
+  - [Supabase](https://supabase.com) (URL, Publishable & Secret keys)
+  - [Hugging Face](https://huggingface.co) (`HUGGINGFACE_API_KEY` for Spaces)
+  - [Cloudflare](https://dash.cloudflare.com) (`CLOUDFLARE_API_KEY` & `CLOUDFLARE_ACCOUNT_ID` for Vision Q&A and Flux Schnell)
 
-### 2. Clone and Install
+### 2. Clone & Install
 
 ```bash
 git clone https://github.com/Abhishek-DS-ML-Gupta/chatbot.git
 cd chatbot
-
-# Install dependencies with Bun
 bun install
-
-# Or with npm
-npm install
 ```
 
-### 3. Configure Environment Variables
+### 3. Configure `.env`
 
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` and fill in your credentials:
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in your configuration:
-
 ```env
-# ----------------------------------------------------------------------
-# 1. Groq AI (Chat Model)
-# ----------------------------------------------------------------------
+# Groq AI (Chat)
 GROQ_API_KEY="gsk_xxxxxxxxxxxxxxxxxxxxxxxx"
 GROQ_MODEL="openai/gpt-oss-120b"
 
-# ----------------------------------------------------------------------
-# 2. Supabase (Auth, Database, Storage)
-# ----------------------------------------------------------------------
+# Supabase (Auth & Profiles)
 SUPABASE_PROJECT_ID="your_project_id"
 SUPABASE_URL="https://your-project-id.supabase.co"
 SUPABASE_PUBLISHABLE_KEY="sb_publishable_xxxxxxxx"
@@ -124,158 +133,66 @@ SUPABASE_SECRET_KEY="sb_secret_xxxxxxxx"
 SUPABASE_SERVICE_ROLE_KEY="sb_secret_xxxxxxxx"
 SUPABASE_JWKS_URL="https://your-project-id.supabase.co/auth/v1/.well-known/jwks.json"
 
-# Client Vite replacements
 VITE_SUPABASE_PROJECT_ID="your_project_id"
 VITE_SUPABASE_URL="https://your-project-id.supabase.co"
 VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_xxxxxxxx"
 
-# ----------------------------------------------------------------------
-# 3. Hugging Face Image Generation (Primary)
-# ----------------------------------------------------------------------
+# Hugging Face Spaces (Image Generation)
 HUGGINGFACE_SPACE="AbhishekGGG/Lykon-dreamshaper-8"
 HUGGINGFACE_API_KEY="hf_xxxxxxxxxxxxxxxxxxxxxxxx"
 
-# ----------------------------------------------------------------------
-# 4. Cloudflare Workers AI (Backup Image Generation)
-# ----------------------------------------------------------------------
+# Cloudflare Workers AI (Vision Q&A & Flux Schnell)
 CLOUDFLARE_API_KEY="cfut_xxxxxxxxxxxxxxxxxxxxxxxx"
 CLOUDFLARE_ACCOUNT_ID="your_cloudflare_account_id"
 CLOUDFLARE_GATEWAY_ID="mortagi"
-CLOUDFLARE_IMAGE_MODEL="@cf/black-forest-labs/flux-1-schnell"
 ```
 
-### 4. Setup Supabase Database
+### 4. Initialize Supabase
 
-1. Go to your **[Supabase Dashboard](https://supabase.com/dashboard)**.
-2. Select your project &rarr; Navigate to **SQL Editor** &rarr; **New Query**.
-3. Copy the contents of [`supabase/schema.sql`](./supabase/schema.sql) and click **Run**.
-   - This sets up the `profiles`, `conversations`, `conversation_messages` tables, triggers, and creates the `mortagi-files` storage bucket.
+1. Open your **Supabase Dashboard** &rarr; **SQL Editor** &rarr; **New Query**, paste [`supabase/schema.sql`](./supabase/schema.sql), and click **Run**.
+2. Under **Authentication &rarr; URL Configuration**, set:
+   - **Site URL:** `http://localhost:3000` (or your production Vercel URL)
+   - **Redirect URLs:** `http://localhost:3000/**` and `https://your-domain.vercel.app/**`
+3. *(Optional)* Under **Authentication &rarr; Sign In / Providers &rarr; Google**, enable Google OAuth and paste your Google Cloud Client ID & Secret with callback `https://<project-id>.supabase.co/auth/v1/callback`.
 
-### 5. Start the Development Server
+### 5. Run Locally
 
 ```bash
-# With bun
 bun run dev
-
-# Or with npm
-npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## 🎨 Image Generation Architecture
+## 🚢 Production Deployment (Vercel)
 
-Mortagi features a hybrid image generation pipeline:
-
-### 1. Hugging Face ZeroGPU Space (`Lykon/dreamshaper-8`)
-- Uses `@gradio/client` to interface directly with custom Gradio Spaces running on ZeroGPU.
-- Sends prompts to the `/infer` endpoint with automatic enhancement keywords (`8k resolution, photorealistic, sharp focus`) and negative prompt filters to eliminate blur and artifacts.
-- Converts the resulting image buffer into base64 data URLs for seamless, cross-origin rendering.
-
-### 2. Cloudflare Workers AI (Flux & Kling)
-- Multi-model fallback powered by Cloudflare AI Gateway.
-- Supports `@cf/black-forest-labs/flux-1-schnell` for instantaneous generation and Kling v3 for cinematic renders.
-
----
-
-## 🔐 Authentication & Google OAuth Setup
-
-### 1. Enable Google Sign-In in Supabase
-1. In your **Supabase Dashboard**, navigate to **Authentication** &rarr; **Sign In / Providers** &rarr; **Google**.
-2. Toggle **Enable Google provider** to **ON**.
-
-### 2. Configure Google Cloud Console
-1. Open the [Google Cloud Console Credentials](https://console.cloud.google.com/apis/credentials) page.
-2. Click **Create Credentials** &rarr; **OAuth client ID** &rarr; **Application type: Web application**.
-3. Under **Authorised redirect URIs**, add your Supabase callback:
-   ```text
-   https://<your-supabase-project-id>.supabase.co/auth/v1/callback
+1. Push your code to GitHub:
+   ```bash
+   git push origin main
    ```
-4. Leave **Authorised JavaScript origins** empty.
-5. Click **Create** and copy the **Client ID** and **Client Secret** into your Supabase Google Provider settings.
-
-### 3. URL Configuration
-In **Supabase Dashboard** &rarr; **Authentication** &rarr; **URL Configuration**:
-- **Site URL:** `https://your-domain.vercel.app` (or `http://localhost:3000` for local dev)
-- **Redirect URLs:**
-  ```text
-  https://your-domain.vercel.app/**
-  https://your-domain.vercel.app/dashboard
-  http://localhost:3000/**
-  ```
-
----
-
-## 🚢 Production Deployment on Vercel
-
-### Step 1: Push Code to GitHub
-
-Ensure all your latest changes are pushed to your GitHub repository:
-
-```bash
-git add .
-git commit -m "Production deployment ready"
-git push origin main
-```
-
-### Step 2: Import into Vercel
-
-1. Open [Vercel Dashboard](https://vercel.com/dashboard) and click **Add New...** &rarr; **Project**.
-2. Select your `chatbot` repository.
-3. Build Settings:
-   - **Framework Preset:** `Other` (TanStack Start + Nitro automatically handles the Vercel serverless runtime output).
-   - **Build Command:** `vite build` (or leave default)
+2. Import the repository in [Vercel Dashboard](https://vercel.com/dashboard):
+   - **Framework Preset:** `Other`
+   - **Build Command:** `vite build`
    - **Output Directory:** `.output`
-   - **Install Command:** `bun install` or `npm install`
-
-### Step 3: Add Environment Variables in Vercel
-
-In Vercel **Project Settings** &rarr; **Environment Variables**, add:
-
-```text
-GROQ_API_KEY                  = gsk_...
-GROQ_MODEL                    = openai/gpt-oss-120b
-SUPABASE_URL                  = https://<project>.supabase.co
-SUPABASE_PUBLISHABLE_KEY      = sb_publishable_...
-SUPABASE_SECRET_KEY           = sb_secret_...
-SUPABASE_SERVICE_ROLE_KEY     = sb_secret_...
-SUPABASE_JWKS_URL             = https://<project>.supabase.co/auth/v1/.well-known/jwks.json
-VITE_SUPABASE_URL             = https://<project>.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY = sb_publishable_...
-HUGGINGFACE_SPACE             = AbhishekGGG/Lykon-dreamshaper-8
-HUGGINGFACE_API_KEY           = hf_...
-CLOUDFLARE_API_KEY            = cfut_...
-CLOUDFLARE_ACCOUNT_ID         = ...
-CLOUDFLARE_GATEWAY_ID         = mortagi
-```
-
-### Step 4: Deploy
-
-Click **Deploy**. Vercel will build the Nitro server bundle and client assets, generating your production deployment (e.g. `https://mortagi.vercel.app`).
+   - **Install Command:** `bun install`
+3. Add all environment variables from `.env` in **Project Settings &rarr; Environment Variables**.
+4. Deploy — Nitro automatically outputs the Vercel serverless runtime.
 
 ---
 
-## 🧪 Available Scripts
+## 📦 Available Scripts
 
-| Command | Purpose |
+| Command | Description |
 |---|---|
-| `npm run dev` / `bun run dev` | Runs the local development server with HMR on port 3000 |
-| `npm run build` / `bun run build` | Compiles the production SSR client and Nitro server output |
-| `npm run preview` | Previews the local production build |
-| `npm run lint` | Runs ESLint to check code quality |
-
----
-
-## 🛡️ Security Best Practices
-
-- **Never commit `.env` files**: All secrets and private tokens (`sb_secret_...`, `hf_...`, `gsk_...`, `cfut_...`) must remain in your untracked `.env` file or Vercel environment variables.
-- **Row-Level Security (RLS)**: PostgreSQL tables enforce `auth.uid() = user_id`, guaranteeing users can only read and mutate their own chats, messages, and files.
-- **Server-Only API Calls**: Chat and image generation model inference occurs strictly in server routes (`/api/chat`, `/api/images`); credentials are never exposed to browser bundles.
+| `bun run dev` / `npm run dev` | Starts Vite dev server on port `3000` |
+| `bun run build` / `npm run build` | Builds client bundle and Nitro server output (`.output`) |
+| `bun run preview` | Previews the production build locally |
+| `bun run lint` | Runs ESLint across the repository |
+| `bun run test` | Runs Vitest unit tests |
 
 ---
 
 ## 📄 License
 
-This project is open-source and available under the [MIT License](LICENSE).
+MIT License
