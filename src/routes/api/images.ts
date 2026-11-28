@@ -23,8 +23,7 @@ export const Route = createFileRoute("/api/images")({
           return Response.json({ error: "prompt is required" }, { status: 400 });
         }
 
-        const model = payload.model?.trim() || "huggingface/dreamshaper-8";
-        const resolution = payload.resolution || "1k";
+        const model = payload.model?.trim() || "huggingface/qwen-image-2-1";
         const aspectRatio = payload.aspect_ratio || "16:9";
 
         // ====================================================================
@@ -168,12 +167,8 @@ export const Route = createFileRoute("/api/images")({
 
         const gatewayId = process.env["CLOUDFLARE_GATEWAY_ID"]?.trim() || "mortagi";
 
-        // Build input based on model
+        // Build input for Cloudflare Workers AI
         const input: Record<string, unknown> = { prompt };
-        if (model.includes("kling")) {
-          input["resolution"] = resolution;
-          input["aspect_ratio"] = aspectRatio;
-        }
 
         const requestBody = JSON.stringify({
           model,

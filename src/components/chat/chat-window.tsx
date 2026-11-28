@@ -77,10 +77,9 @@ const IMAGE_SUGGESTIONS = [
 ];
 
 const IMAGE_MODELS = [
-  { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8" },
   { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1" },
+  { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8" },
   { id: "@cf/black-forest-labs/flux-1-schnell", label: "Flux Schnell" },
-  { id: "klingai/kling-v3-image", label: "Kling v3" },
 ] as const;
 
 const ASPECT_RATIOS = ["16:9", "1:1", "9:16"] as const;
@@ -149,7 +148,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
   const transport = useMemo(() => new DefaultChatTransport({ api: "/api/chat" }), []);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [mode, setMode] = useState<ComposerMode>("chat");
-  const [imageModel, setImageModel] = useState<string>("huggingface/dreamshaper-8");
+  const [imageModel, setImageModel] = useState<string>("huggingface/qwen-image-2-1");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -559,7 +558,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                     </PromptInputSelectContent>
                   </PromptInputSelect>
 
-                  {(imageModel.includes("huggingface") || imageModel.includes("kling")) && (
+                  {imageModel.includes("huggingface") && (
                     <PromptInputSelect value={aspectRatio} onValueChange={setAspectRatio}>
                       <PromptInputSelectTrigger
                         aria-label="Aspect ratio"

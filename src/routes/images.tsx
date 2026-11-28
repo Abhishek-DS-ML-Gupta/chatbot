@@ -19,9 +19,8 @@ export const Route = createFileRoute("/images")({
 function ImageGenerationPage() {
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState("");
-  const [model, setModel] = useState("huggingface/dreamshaper-8");
+  const [model, setModel] = useState("huggingface/qwen-image-2-1");
   const [aspectRatio, setAspectRatio] = useState("16:9");
-  const [resolution, setResolution] = useState("1k");
   const [loading, setLoading] = useState(false);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
 
@@ -43,7 +42,6 @@ function ImageGenerationPage() {
           prompt: prompt.trim(),
           model,
           aspect_ratio: aspectRatio,
-          resolution,
         }),
       });
 
@@ -120,10 +118,9 @@ function ImageGenerationPage() {
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-muted-foreground">Model:</span>
                   {[
-                    { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8 (HF)" },
                     { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1 (HF)" },
+                    { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8 (HF)" },
                     { id: "@cf/black-forest-labs/flux-1-schnell", label: "Flux Schnell" },
-                    { id: "klingai/kling-v3-image", label: "Kling v3" },
                   ].map((m) => (
                     <button
                       key={m.id}
@@ -140,44 +137,24 @@ function ImageGenerationPage() {
                   ))}
                 </div>
 
-                {(model.includes("kling") || model.includes("huggingface")) && (
-                  <>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">Ratio:</span>
-                      {(["16:9", "1:1", "9:16"] as const).map((ratio) => (
-                        <button
-                          key={ratio}
-                          type="button"
-                          onClick={() => setAspectRatio(ratio)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                            aspectRatio === ratio
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-muted-foreground hover:bg-muted/80"
-                          }`}
-                        >
-                          {ratio}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">Quality:</span>
-                      {(["1k", "2k"] as const).map((res) => (
-                        <button
-                          key={res}
-                          type="button"
-                          onClick={() => setResolution(res)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                            resolution === res
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-muted-foreground hover:bg-muted/80"
-                          }`}
-                        >
-                          {res}
-                        </button>
-                      ))}
-                    </div>
-                  </>
+                {model.includes("huggingface") && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">Ratio:</span>
+                    {(["16:9", "1:1", "9:16"] as const).map((ratio) => (
+                      <button
+                        key={ratio}
+                        type="button"
+                        onClick={() => setAspectRatio(ratio)}
+                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                          aspectRatio === ratio
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground hover:bg-muted/80"
+                        }`}
+                      >
+                        {ratio}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
