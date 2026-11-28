@@ -78,6 +78,7 @@ const IMAGE_SUGGESTIONS = [
 
 const IMAGE_MODELS = [
   { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8" },
+  { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1" },
   { id: "@cf/black-forest-labs/flux-1-schnell", label: "Flux Schnell" },
   { id: "klingai/kling-v3-image", label: "Kling v3" },
 ] as const;

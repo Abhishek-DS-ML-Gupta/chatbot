@@ -121,6 +121,7 @@ function ImageGenerationPage() {
                   <span className="text-xs text-muted-foreground">Model:</span>
                   {[
                     { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8 (HF)" },
+                    { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1 (HF)" },
                     { id: "@cf/black-forest-labs/flux-1-schnell", label: "Flux Schnell" },
                     { id: "klingai/kling-v3-image", label: "Kling v3" },
                   ].map((m) => (

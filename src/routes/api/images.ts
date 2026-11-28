@@ -28,42 +28,72 @@ export const Route = createFileRoute("/api/images")({
         const aspectRatio = payload.aspect_ratio || "16:9";
 
         // ====================================================================
-        // 1. Hugging Face Space (Dreamshaper 8 / Custom ZeroGPU Space)
+        // 1. Hugging Face Spaces (Dreamshaper 8 & Qwen Image 2.1)
         // ====================================================================
-        if (model.includes("huggingface") || model.includes("dreamshaper")) {
-          const hfSpace =
-            process.env["HUGGINGFACE_SPACE"]?.trim() || "AbhishekGGG/Lykon-dreamshaper-8";
+        const isQwenSpace = model.includes("qwen-image");
+        if (model.includes("huggingface") || model.includes("dreamshaper") || isQwenSpace) {
+          const hfSpace = isQwenSpace
+            ? "AbhishekGGG/qwen-image-2-1"
+            : process.env["HUGGINGFACE_SPACE"]?.trim() || "AbhishekGGG/Lykon-dreamshaper-8";
           const hfToken = process.env["HUGGINGFACE_API_KEY"]?.trim();
+          const normalizedToken = hfToken
+            ? (`${hfToken.startsWith("hf_") ? hfToken : `hf_${hfToken}`}` as `hf_${string}`)
+            : undefined;
 
           try {
             console.log(`Connecting to Hugging Face Space: ${hfSpace}`);
-            const app = await Client.connect(hfSpace, {
-              token: hfToken ? (hfToken.startsWith("hf_") ? hfToken : `hf_${hfToken}`) : undefined,
-            });
+            const app = await Client.connect(
+              hfSpace,
+              normalizedToken ? { token: normalizedToken } : {},
+            );
 
-            // Map aspect ratio to width & height within 256 - 768 range supported by app.py
-            let width = 512;
-            let height = 512;
-            if (aspectRatio === "16:9") {
-              width = 768;
-              height = 448;
-            } else if (aspectRatio === "9:16") {
-              width = 448;
-              height = 768;
+            let result: { data?: unknown[] };
+            if (isQwenSpace) {
+              // qwen-image-2-1 /generate_image accepts Literal['512', '768', '1024', '1280', '1536']
+              let qwenWidth = "1024";
+              let qwenHeight = "1024";
+              if (aspectRatio === "16:9") {
+                qwenWidth = "1280";
+                qwenHeight = "768";
+              } else if (aspectRatio === "9:16") {
+                qwenWidth = "768";
+                qwenHeight = "1280";
+              }
+
+              result = (await app.predict("/generate_image", [
+                prompt,
+                payload.negative_prompt || "",
+                42,
+                true,
+                qwenWidth,
+                qwenHeight,
+                20,
+              ])) as { data?: unknown[] };
+            } else {
+              // Map aspect ratio to width & height within 256 - 768 range supported by dreamshaper-8
+              let width = 512;
+              let height = 512;
+              if (aspectRatio === "16:9") {
+                width = 768;
+                height = 448;
+              } else if (aspectRatio === "9:16") {
+                width = 448;
+                height = 768;
+              }
+
+              // app.py signature:
+              // infer(prompt, negative_prompt, seed, randomize_seed, width, height, guidance_scale, num_inference_steps)
+              result = (await app.predict("/infer", [
+                prompt,
+                payload.negative_prompt || "",
+                0,
+                true,
+                width,
+                height,
+                7.5,
+                30,
+              ])) as { data?: unknown[] };
             }
-
-            // app.py signature:
-            // infer(prompt, negative_prompt, seed, randomize_seed, width, height, guidance_scale, num_inference_steps)
-            const result = (await app.predict("/infer", [
-              prompt,
-              payload.negative_prompt || "",
-              0,
-              true,
-              width,
-              height,
-              7.5,
-              30,
-            ])) as { data?: unknown[] };
 
             if (result && Array.isArray(result.data) && result.data[0]) {
               const imgOutput = result.data[0];
