@@ -37,9 +37,34 @@ function NotFoundComponent() {
   );
 }
 
+const CHUNK_RELOAD_KEY = "mortagi:chunk-reload";
+
+function isChunkLoadError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError/i.test(
+    error.message
+  );
+}
+
+function reloadOnceForStaleChunk(): boolean {
+  if (typeof window === "undefined") return false;
+  const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || "0");
+  if (Date.now() - lastReload < 10_000) return false;
+  sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  window.location.reload();
+  return true;
+}
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const staleChunk = isChunkLoadError(error);
+
+  useEffect(() => {
+    if (staleChunk) {
+      reloadOnceForStaleChunk();
+    }
+  }, [staleChunk]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -48,17 +73,25 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           This page didn't load
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {error instanceof Error ? error.message : "Something went wrong on our end. You can try refreshing or head back home."}
+          {staleChunk
+            ? "A new version of Mortagi was deployed. Refreshing to load the latest update..."
+            : error instanceof Error
+              ? error.message
+              : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if (staleChunk) {
+                window.location.reload();
+                return;
+              }
               router.invalidate();
               reset();
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            {staleChunk ? "Refresh page" : "Try again"}
           </button>
           <a
             href="/"
@@ -128,6 +161,14 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    const handlePreloadError = () => {
+      reloadOnceForStaleChunk();
+    };
+    window.addEventListener("vite:preloadError", handlePreloadError);
+    return () => window.removeEventListener("vite:preloadError", handlePreloadError);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
