@@ -558,11 +558,17 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                                 )}
                                 <WrenchIcon className="size-3" />
                                 <span>
-                                  {done
-                                    ? `Used MCP tool: ${name}`
-                                    : failed
-                                      ? `MCP tool failed: ${name}`
-                                      : `Calling MCP tool: ${name}…`}
+                                  {name === "send_whatsapp_message"
+                                    ? done
+                                      ? "WhatsApp tool finished"
+                                      : failed
+                                        ? "WhatsApp tool failed"
+                                        : "Sending WhatsApp message…"
+                                    : done
+                                      ? `Used MCP tool: ${name}`
+                                      : failed
+                                        ? `MCP tool failed: ${name}`
+                                        : `Calling MCP tool: ${name}…`}
                                 </span>
                               </div>
                             );
