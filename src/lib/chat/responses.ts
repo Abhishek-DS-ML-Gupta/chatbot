@@ -68,7 +68,14 @@ export async function streamGatewayChat(
     }
 
     const tools = mcpManager ? mcpManager.getAISdkTools() : undefined;
-    const hasTools = Boolean(tools && Object.keys(tools).length > 0);
+    const toolNames = tools ? Object.keys(tools) : [];
+    const hasTools = toolNames.length > 0;
+
+    const toolGuidance = hasTools
+      ? `Connected MCP tools: ${toolNames.join(", ")}. Call them only via the structured function-calling interface; never print raw XML or <｜DSML｜tool_calls> tags in your message text.`
+      : "No external MCP or web-search tools are currently connected. Never print raw XML, <tool_call>, or <｜DSML｜tool_calls> tags. Answer directly from your knowledge, and if live web search is required, politely tell the user to enable an MCP server (such as Exa) in Custom MCP settings.";
+
+    const systemPrompt = `${isAgentic ? AGENTIC_SYSTEM_PROMPT : SYSTEM_PROMPT} ${toolGuidance}`;
 
     const model = isAgentic
       ? process.env["SENSENOVA_MODEL"] || "sensenova-6.8-flash-lite"
@@ -84,7 +91,7 @@ export async function streamGatewayChat(
 
     const result = streamText({
       model: provider.chat(model),
-      system: isAgentic ? AGENTIC_SYSTEM_PROMPT : SYSTEM_PROMPT,
+      system: systemPrompt,
       messages,
       ...(hasTools && tools
         ? {
