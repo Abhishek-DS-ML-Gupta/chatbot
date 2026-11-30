@@ -2,7 +2,6 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { stepCountIs, streamText, type ModelMessage, type UIMessage } from "ai";
 import { McpManager } from "@/lib/mcp/mcpManager";
 import type { McpServerConfig } from "@/lib/mcp/types";
-import { sendWhatsAppMessageTool } from "@/lib/tools/whatsapp";
 
 export const CHAT_MODEL = process.env["GROQ_MODEL"] || "openai/gpt-oss-120b";
 
@@ -68,12 +67,8 @@ export async function streamGatewayChat(
       }
     }
 
-    const mcpTools = mcpManager ? mcpManager.getAISdkTools() : {};
-    const tools = {
-      ...mcpTools,
-      ...(isAgentic ? { send_whatsapp_message: sendWhatsAppMessageTool } : {}),
-    };
-    const hasTools = Object.keys(tools).length > 0;
+    const tools = mcpManager ? mcpManager.getAISdkTools() : undefined;
+    const hasTools = Boolean(tools && Object.keys(tools).length > 0);
 
     const model = isAgentic
       ? process.env["SENSENOVA_MODEL"] || "sensenova-6.8-flash-lite"
