@@ -43,6 +43,7 @@ import { saveThreadMessages } from "@/lib/threads";
 import mortagiIcon from "@/assets/mortagi.svg";
 import {
   ArrowUpIcon,
+  BotIcon,
   CheckIcon,
   CopyIcon,
   CpuIcon,
@@ -65,7 +66,7 @@ interface ChatWindowProps {
   onThreadsChanged: () => void;
 }
 
-type ComposerMode = "chat" | "image";
+type ComposerMode = "chat" | "agentic" | "image";
 
 const IMAGE_MODELS = [
   { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1" },
@@ -136,18 +137,22 @@ function AttachmentPreviewHeader() {
 }
 
 export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: ChatWindowProps) {
+  const [mode, setMode] = useState<ComposerMode>("chat");
+  const modeRef = useRef<ComposerMode>(mode);
+  modeRef.current = mode;
+
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
         body: () => ({
           mcpServers: loadEnabledMcpServers(),
+          mode: modeRef.current === "agentic" ? "agentic" : "chat",
         }),
       }),
     [],
   );
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [mode, setMode] = useState<ComposerMode>("chat");
   const [imageModel, setImageModel] = useState<string>("huggingface/qwen-image-2-1");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
@@ -643,7 +648,9 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
             placeholder={
               mode === "image"
                 ? "Describe the image you want to create…"
-                : "Ask Mortagi"
+                : mode === "agentic"
+                  ? "Give Mortagi an agentic task…"
+                  : "Ask Mortagi"
             }
             className="min-h-[56px] text-[15px]"
           />
@@ -684,6 +691,12 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                     <span className="flex items-center gap-2">
                       <MessageSquareTextIcon className="size-3.5" />
                       Chat
+                    </span>
+                  </PromptInputSelectItem>
+                  <PromptInputSelectItem value="agentic">
+                    <span className="flex items-center gap-2">
+                      <BotIcon className="size-3.5" />
+                      Agentic
                     </span>
                   </PromptInputSelectItem>
                   <PromptInputSelectItem value="image">
@@ -793,18 +806,26 @@ function EmptyState({ mode }: { mode: ComposerMode }) {
       <div className="grid size-20 place-items-center rounded-2xl border border-border bg-card p-2 shadow-composer">
         {mode === "image" ? (
           <WandSparklesIcon className="size-8 text-primary" />
+        ) : mode === "agentic" ? (
+          <BotIcon className="size-8 text-primary" />
         ) : (
           <img src={mortagiIcon} alt="Mortagi" className="size-full object-contain" />
         )}
       </div>
       <div className="space-y-1.5">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-          {mode === "image" ? "What would you like to create?" : "How can I help today?"}
+          {mode === "image"
+            ? "What would you like to create?"
+            : mode === "agentic"
+              ? "What task should Mortagi tackle?"
+              : "How can I help today?"}
         </h1>
         <p className="text-sm text-muted-foreground">
           {mode === "image"
             ? "Describe any scene — Mortagi generates visuals right here in chat."
-            : "Ask anything, upload docs or images, or switch to Image mode below."}
+            : mode === "agentic"
+              ? "Powered by SenseNova Agentic mode — multi-step reasoning and MCP tool execution."
+              : "Ask anything, upload docs or images, or switch modes below."}
         </p>
       </div>
     </div>

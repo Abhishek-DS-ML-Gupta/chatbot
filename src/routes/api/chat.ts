@@ -177,11 +177,12 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let payload: { messages?: unknown; mcpServers?: McpServerConfig[] };
+        let payload: { messages?: unknown; mcpServers?: McpServerConfig[]; mode?: "chat" | "agentic" };
         try {
           payload = (await request.json()) as {
             messages?: unknown;
             mcpServers?: McpServerConfig[];
+            mode?: "chat" | "agentic";
           };
         } catch {
           return Response.json({ error: "Invalid request body" }, { status: 400 });
@@ -290,7 +291,8 @@ export const Route = createFileRoute("/api/chat")({
         const uiMessages = messages as unknown as UIMessage[];
         const modelMessages = await convertToModelMessages(uiMessages);
         const mcpServers = Array.isArray(payload.mcpServers) ? payload.mcpServers : undefined;
-        return await streamGatewayChat(request, modelMessages, uiMessages, undefined, mcpServers);
+        const mode = payload.mode === "agentic" ? "agentic" : "chat";
+        return await streamGatewayChat(request, modelMessages, uiMessages, undefined, mcpServers, mode);
       },
     },
   },

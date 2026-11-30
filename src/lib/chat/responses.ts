@@ -14,17 +14,33 @@ const SYSTEM_PROMPT = [
   "Match the user's language and tone; be friendly but never chatty filler.",
 ].join(" ");
 
+const AGENTIC_SYSTEM_PROMPT = [
+  "You are Mortagi in Agentic mode, an autonomous problem-solving AI companion.",
+  "Break complex goals into clear, logical steps, plan carefully, and verify your reasoning before concluding.",
+  "When MCP tools are available, proactively chain multiple tool calls as needed to gather facts, cross-check sources, and complete multi-step workflows.",
+  "When a user message includes attached file, PDF, DOCX, or image analysis content in brackets, treat it as direct source context.",
+  "Present final results in clean, structured markdown with actionable steps and fenced code blocks where appropriate.",
+].join(" ");
+
+export type GatewayChatMode = "chat" | "agentic";
+
 export async function streamGatewayChat(
   request: Request,
   messages: ModelMessage[],
   originalMessages: UIMessage[],
   onFinish?: (message: UIMessage) => Promise<void>,
   mcpServers?: McpServerConfig[],
+  mode: GatewayChatMode = "chat",
 ) {
-  const apiKey = process.env["GROQ_API_KEY"];
+  const isAgentic = mode === "agentic";
+  const apiKey = isAgentic
+    ? process.env["SENSENOVA_API_KEY"]
+    : process.env["GROQ_API_KEY"];
+
   if (!apiKey) {
+    const missingKey = isAgentic ? "SENSENOVA_API_KEY" : "GROQ_API_KEY";
     return new Response(
-      JSON.stringify({ error: "AI is not configured. Please set GROQ_API_KEY in your .env file." }),
+      JSON.stringify({ error: `AI is not configured. Please set ${missingKey} in your .env file.` }),
       { status: 500, headers: { "content-type": "application/json" } },
     );
   }
@@ -54,21 +70,27 @@ export async function streamGatewayChat(
     const tools = mcpManager ? mcpManager.getAISdkTools() : undefined;
     const hasTools = Boolean(tools && Object.keys(tools).length > 0);
 
-    const model = process.env["GROQ_MODEL"] || "openai/gpt-oss-120b";
+    const model = isAgentic
+      ? process.env["SENSENOVA_MODEL"] || "sensenova-6.8-flash-lite"
+      : process.env["GROQ_MODEL"] || "openai/gpt-oss-120b";
+    const baseURL = isAgentic
+      ? process.env["SENSENOVA_BASE_URL"] || "https://token.sensenova.ai/v1"
+      : "https://api.groq.com/openai/v1";
+
     const provider = createOpenAI({
-      baseURL: "https://api.groq.com/openai/v1",
+      baseURL,
       apiKey,
     });
 
     const result = streamText({
       model: provider.chat(model),
-      system: SYSTEM_PROMPT,
+      system: isAgentic ? AGENTIC_SYSTEM_PROMPT : SYSTEM_PROMPT,
       messages,
       ...(hasTools && tools
         ? {
             tools,
             toolChoice: "auto" as const,
-            stopWhen: stepCountIs(5),
+            stopWhen: stepCountIs(isAgentic ? 10 : 5),
           }
         : {}),
       abortSignal: request.signal,
