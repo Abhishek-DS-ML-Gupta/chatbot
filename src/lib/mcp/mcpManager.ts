@@ -246,7 +246,7 @@ export class McpManager {
         .filter(Boolean);
 
       const rawOutput = textParts.length > 0 ? textParts.join("\n") : JSON.stringify(result);
-      const maxChars = 12_000;
+      const maxChars = 5_000;
       if (rawOutput.length > maxChars) {
         return `${rawOutput.slice(0, maxChars)}\n\n[Truncated ${rawOutput.length - maxChars} characters to fit model token limit]`;
       }

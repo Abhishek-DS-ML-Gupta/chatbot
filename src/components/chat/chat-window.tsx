@@ -375,10 +375,16 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
     }
 
     const promptText = text || "Please analyze the attached file(s).";
+    const requestOptions = {
+      body: {
+        mcpServers: loadEnabledMcpServers(),
+        mode: mode === "agentic" ? "agentic" : "chat",
+      },
+    };
     if (files.length > 0) {
-      void sendMessage({ text: promptText, files });
+      void sendMessage({ text: promptText, files }, requestOptions);
     } else {
-      void sendMessage({ text: promptText });
+      void sendMessage({ text: promptText }, requestOptions);
     }
   };
 
