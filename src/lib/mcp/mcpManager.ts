@@ -33,7 +33,7 @@ export function sanitizeJsonSchema(node: unknown): Record<string, unknown> {
 
     const out: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
-      if (key === "additionalProperties" || key === "$schema") {
+      if (key === "additionalProperties" || key === "$schema" || key === "propertyNames") {
         continue;
       }
       out[key] = walk(val);

@@ -45,7 +45,28 @@ export async function streamGatewayChat(
     );
   }
 
-  const enabledServers = (mcpServers ?? []).filter((s) => s.enabled);
+  const userServers = (mcpServers ?? []).filter((s) => s.enabled);
+  const comfyApiKey = process.env["COMFY_API_KEY"]?.trim();
+  const comfyUrl = process.env["COMFY_MCP_URL"]?.trim() || "https://cloud.comfy.org/mcp";
+  const hasComfyInUserServers = userServers.some(
+    (s) => s.url?.trim().replace(/\/+$/, "") === comfyUrl.replace(/\/+$/, ""),
+  );
+
+  const enabledServers: McpServerConfig[] =
+    isAgentic && comfyApiKey && !comfyApiKey.startsWith("your_") && !hasComfyInUserServers
+      ? [
+          ...userServers,
+          {
+            id: "builtin-comfy-cloud",
+            name: "ComfyCloud",
+            type: "http",
+            url: comfyUrl,
+            headers: comfyApiKey,
+            enabled: true,
+          },
+        ]
+      : userServers;
+
   const mcpManager = enabledServers.length > 0 ? new McpManager() : null;
 
   let cleanupDone = false;

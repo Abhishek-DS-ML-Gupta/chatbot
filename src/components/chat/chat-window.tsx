@@ -39,7 +39,7 @@ import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { loadEnabledMcpServers } from "@/lib/mcp/store";
-import { saveThreadMessages } from "@/lib/threads";
+import { loadThreadMessagesAsync, saveThreadMessages } from "@/lib/threads";
 import mortagiIcon from "@/assets/mortagi.svg";
 import {
   ArrowUpIcon,
@@ -165,6 +165,19 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
     messages: initialMessages,
     transport,
   });
+
+  // Hydrate full-resolution messages (images, PDFs, long prompts) from IndexedDB.
+  useEffect(() => {
+    let cancelled = false;
+    void loadThreadMessagesAsync(threadId).then((idbMessages) => {
+      if (!cancelled && idbMessages.length > 0) {
+        setMessages(idbMessages);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [threadId, setMessages]);
 
   useEffect(() => {
     if (error) toast.error(error.message || "Something went wrong. Please try again.");
