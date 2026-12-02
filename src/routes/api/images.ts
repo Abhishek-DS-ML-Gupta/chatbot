@@ -43,13 +43,11 @@ export const Route = createFileRoute("/api/images")({
         const inputImage = payload.image?.trim();
 
         // ====================================================================
-        // 1. Hugging Face Spaces (Qwen Image 2.1 Generate/Edit & Dreamshaper 8)
+        // 1. Hugging Face Space (Qwen Image 2.1 Generate & Edit)
         // ====================================================================
-        const isQwenSpace = model.includes("qwen-image") || Boolean(inputImage);
-        if (model.includes("huggingface") || model.includes("dreamshaper") || isQwenSpace) {
-          const hfSpace = isQwenSpace
-            ? "AbhishekGGG/qwen-image-2-1"
-            : process.env["HUGGINGFACE_SPACE"]?.trim() || "AbhishekGGG/Lykon-dreamshaper-8";
+        const isQwenSpace = model.includes("huggingface") || model.includes("qwen-image") || Boolean(inputImage);
+        if (isQwenSpace) {
+          const hfSpace = "AbhishekGGG/qwen-image-2-1";
           const hfToken = process.env["HUGGINGFACE_API_KEY"]?.trim();
           const normalizedToken = hfToken
             ? (`${hfToken.startsWith("hf_") ? hfToken : `hf_${hfToken}`}` as `hf_${string}`)
@@ -63,7 +61,7 @@ export const Route = createFileRoute("/api/images")({
             );
 
             let result: { data?: unknown[] };
-            if (isQwenSpace && inputImage) {
+            if (inputImage) {
               const imageBlob = await imageInputToBlob(inputImage);
               result = (await app.predict("/edit_image", [
                 handle_file(imageBlob),
@@ -73,7 +71,7 @@ export const Route = createFileRoute("/api/images")({
                 true,
                 20,
               ])) as { data?: unknown[] };
-            } else if (isQwenSpace) {
+            } else {
               // qwen-image-2-1 /generate_image expects numeric choices: [512, 768, 1024, 1280, 1536]
               let qwenWidth = 1024;
               let qwenHeight = 1024;
@@ -93,30 +91,6 @@ export const Route = createFileRoute("/api/images")({
                 qwenWidth,
                 qwenHeight,
                 20,
-              ])) as { data?: unknown[] };
-            } else {
-              // Map aspect ratio to width & height within 256 - 768 range supported by dreamshaper-8
-              let width = 512;
-              let height = 512;
-              if (aspectRatio === "16:9") {
-                width = 768;
-                height = 448;
-              } else if (aspectRatio === "9:16") {
-                width = 448;
-                height = 768;
-              }
-
-              // app.py signature:
-              // infer(prompt, negative_prompt, seed, randomize_seed, width, height, guidance_scale, num_inference_steps)
-              result = (await app.predict("/infer", [
-                prompt,
-                payload.negative_prompt || "",
-                0,
-                true,
-                width,
-                height,
-                7.5,
-                30,
               ])) as { data?: unknown[] };
             }
 

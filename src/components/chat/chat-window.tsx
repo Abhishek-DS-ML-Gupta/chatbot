@@ -70,7 +70,6 @@ type ComposerMode = "chat" | "agentic" | "image";
 
 const IMAGE_MODELS = [
   { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1" },
-  { id: "huggingface/dreamshaper-8", label: "Dreamshaper 8" },
   { id: "@cf/black-forest-labs/flux-1-schnell", label: "Flux Schnell" },
 ] as const;
 

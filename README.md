@@ -29,7 +29,6 @@ Mortagi brings conversational AI, document & image Q&A, and multi-model image ge
   - Supports **image-to-image editing** (`Qwen Image 2.1` `/edit_image`) when an image is attached in Image mode.
   - **Models:**
     - **Qwen Image 2.1** (`AbhishekGGG/qwen-image-2-1` on Hugging Face ZeroGPU — default)
-    - **Dreamshaper 8** (`AbhishekGGG/Lykon-dreamshaper-8` on Hugging Face ZeroGPU)
     - **Flux Schnell** (`@cf/black-forest-labs/flux-1-schnell` via Cloudflare Workers AI)
   - Multi-aspect ratio support (`16:9`, `1:1`, `9:16`), frosted shimmer skeleton while generating, top-to-bottom progressive unblur reveal, and 1-click download.
 - 🔐 **Authentication & Profiles:**
@@ -149,7 +148,6 @@ VITE_SUPABASE_URL="https://your-project-id.supabase.co"
 VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_xxxxxxxx"
 
 # Hugging Face Spaces (Image Generation)
-HUGGINGFACE_SPACE="AbhishekGGG/Lykon-dreamshaper-8"
 HUGGINGFACE_API_KEY="hf_xxxxxxxxxxxxxxxxxxxxxxxx"
 
 # Cloudflare Workers AI (Vision Q&A & Flux Schnell)
