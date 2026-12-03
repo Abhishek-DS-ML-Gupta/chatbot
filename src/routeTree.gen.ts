@@ -18,6 +18,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiImagesRouteImport } from './routes/api/images'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
+import { Route as ApiVideosRouteImport } from './routes/api/videos'
 import { Route as ChatThreadIdRouteImport } from './routes/chat.$threadId'
 import { Route as ApiMcpTestRouteImport } from './routes/api/mcp/test'
 
@@ -65,6 +66,11 @@ const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
   path: '/api/transcribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVideosRoute = ApiVideosRouteImport.update({
+  id: '/api/videos',
+  path: '/api/videos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChatThreadIdRoute = ChatThreadIdRouteImport.update({
   id: '/chat/$threadId',
   path: '/chat/$threadId',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/api/images': typeof ApiImagesRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/videos': typeof ApiVideosRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/api/mcp/test': typeof ApiMcpTestRoute
 }
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/api/images': typeof ApiImagesRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/videos': typeof ApiVideosRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/api/mcp/test': typeof ApiMcpTestRoute
 }
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/api/images': typeof ApiImagesRoute
   '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/videos': typeof ApiVideosRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/api/mcp/test': typeof ApiMcpTestRoute
 }
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/images'
     | '/api/transcribe'
+    | '/api/videos'
     | '/chat/$threadId'
     | '/api/mcp/test'
   fileRoutesByTo: FileRoutesByTo
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/images'
     | '/api/transcribe'
+    | '/api/videos'
     | '/chat/$threadId'
     | '/api/mcp/test'
   id:
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/api/images'
     | '/api/transcribe'
+    | '/api/videos'
     | '/chat/$threadId'
     | '/api/mcp/test'
   fileRoutesById: FileRoutesById
@@ -162,6 +174,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiImagesRoute: typeof ApiImagesRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
+  ApiVideosRoute: typeof ApiVideosRoute
   ChatThreadIdRoute: typeof ChatThreadIdRoute
   ApiMcpTestRoute: typeof ApiMcpTestRoute
 }
@@ -231,6 +244,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTranscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/videos': {
+      id: '/api/videos'
+      path: '/api/videos'
+      fullPath: '/api/videos'
+      preLoaderRoute: typeof ApiVideosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chat/$threadId': {
       id: '/chat/$threadId'
       path: '/chat/$threadId'
@@ -269,6 +289,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiImagesRoute: ApiImagesRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
+  ApiVideosRoute: ApiVideosRoute,
   ChatThreadIdRoute: ChatThreadIdRoute,
   ApiMcpTestRoute: ApiMcpTestRoute,
 }

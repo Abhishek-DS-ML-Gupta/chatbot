@@ -55,6 +55,7 @@ import {
   PlusIcon,
   RatioIcon,
   SquareIcon,
+  VideoIcon,
   WandSparklesIcon,
   WrenchIcon,
   XIcon,
@@ -66,7 +67,7 @@ interface ChatWindowProps {
   onThreadsChanged: () => void;
 }
 
-type ComposerMode = "chat" | "agentic" | "image";
+type ComposerMode = "chat" | "agentic" | "image" | "video";
 
 const IMAGE_MODELS = [
   { id: "huggingface/qwen-image-2-1", label: "Qwen Image 2.1" },
@@ -74,6 +75,8 @@ const IMAGE_MODELS = [
 ] as const;
 
 const ASPECT_RATIOS = ["16:9", "1:1", "9:16"] as const;
+const VIDEO_RESOLUTIONS = ["1280*704", "704*1280"] as const;
+const VIDEO_FRAMES = [17, 25, 33, 49, 65, 81] as const;
 
 function aspectClassFor(ratio: string): string {
   if (ratio === "1:1") return "aspect-square max-w-sm";
@@ -154,8 +157,11 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [imageModel, setImageModel] = useState<string>("huggingface/qwen-image-2-1");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
+  const [videoResolution, setVideoResolution] = useState<string>("1280*704");
+  const [videoFrames, setVideoFrames] = useState<number>(17);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [isEditingImage, setIsEditingImage] = useState(false);
+  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [freshImageMsgId, setFreshImageMsgId] = useState<string | null>(null);
 
@@ -195,8 +201,8 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
 
   // Keep the composer focused for typing after each turn completes.
   useEffect(() => {
-    if (status === "ready" && !isGeneratingImage) textareaRef.current?.focus();
-  }, [status, isGeneratingImage]);
+    if (status === "ready" && !isGeneratingImage && !isGeneratingVideo) textareaRef.current?.focus();
+  }, [status, isGeneratingImage, isGeneratingVideo]);
 
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -370,10 +376,82 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
     }
   };
 
+  const generateVideoInChat = async (prompt: string, attachedFiles: FileUIPart[] = []) => {
+    const imageAttachment = attachedFiles.find(
+      (f) => f.mediaType?.startsWith("image/") || f.url?.startsWith("data:image/"),
+    );
+
+    const userParts: UIMessage["parts"] = [{ type: "text", text: prompt }];
+    if (imageAttachment) {
+      userParts.push(imageAttachment);
+    }
+
+    const userMessage: UIMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      parts: userParts,
+    };
+
+    const withUser = [...messages, userMessage];
+    setMessages(withUser);
+    saveThreadMessages(threadId, withUser);
+    onThreadsChanged();
+    setIsGeneratingVideo(true);
+
+    try {
+      const response = await fetch("/api/videos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          resolution: videoResolution,
+          num_frames: videoFrames,
+          steps: 10,
+          seed: 42,
+          ...(imageAttachment?.url ? { image: imageAttachment.url } : {}),
+        }),
+      });
+
+      const data = (await response.json()) as { error?: string; video?: string; success?: boolean };
+      if (!response.ok || data.error || !data.video) {
+        throw new Error(data.error || "Failed to generate video.");
+      }
+
+      const assistantMessage: UIMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        parts: [
+          {
+            type: "file",
+            url: data.video,
+            mediaType: "video/mp4",
+          },
+        ],
+      };
+
+      setMessages((prev) => {
+        const next = [...prev, assistantMessage];
+        saveThreadMessages(threadId, next);
+        return next;
+      });
+      onThreadsChanged();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to generate video.");
+    } finally {
+      setIsGeneratingVideo(false);
+    }
+  };
+
   const handleSubmit = (message: PromptInputMessage) => {
     const text = message.text?.trim();
     const files: FileUIPart[] = message.files ?? [];
-    if ((!text && files.length === 0) || status === "submitted" || status === "streaming" || isGeneratingImage) {
+    if (
+      (!text && files.length === 0) ||
+      status === "submitted" ||
+      status === "streaming" ||
+      isGeneratingImage ||
+      isGeneratingVideo
+    ) {
       return;
     }
 
@@ -383,6 +461,15 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
         return;
       }
       void generateImageInChat(text, files);
+      return;
+    }
+
+    if (mode === "video") {
+      if (!text) {
+        toast.error("Please enter a prompt to generate a video.");
+        return;
+      }
+      void generateVideoInChat(text, files);
       return;
     }
 
@@ -415,8 +502,8 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
     setTimeout(() => setCopiedId((prev) => (prev === messageId ? null : prev)), 1800);
   };
 
-  const busy = status === "submitted" || status === "streaming" || isGeneratingImage;
-  const effectiveStatus = isGeneratingImage ? "submitted" : status;
+  const busy = status === "submitted" || status === "streaming" || isGeneratingImage || isGeneratingVideo;
+  const effectiveStatus = isGeneratingImage || isGeneratingVideo ? "submitted" : status;
   const lastMessage = messages.at(-1);
   const lastAssistantEmpty =
     (status === "submitted" || status === "streaming") &&
@@ -490,6 +577,35 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                             const isImage =
                               part.mediaType?.startsWith("image/") ||
                               part.url.startsWith("data:image/");
+                            const isVideo =
+                              part.mediaType?.startsWith("video/") ||
+                              /\.(mp4|webm|mov)(\?|$)/i.test(part.url);
+
+                            if (isVideo) {
+                              return (
+                                <div key={index} className="space-y-2.5">
+                                  <div className="group/vid relative w-fit overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                                    <video
+                                      src={part.url}
+                                      controls
+                                      playsInline
+                                      loop
+                                      className="max-h-[480px] w-auto rounded-2xl object-contain"
+                                    />
+                                    <a
+                                      href={part.url}
+                                      download={`mortagi-video-${Date.now()}.mp4`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-background/85 px-3 py-1.5 text-xs font-medium text-foreground opacity-0 shadow-sm backdrop-blur-sm transition-opacity hover:bg-background group-hover/vid:opacity-100"
+                                    >
+                                      <DownloadIcon className="size-3.5" />
+                                      Download
+                                    </a>
+                                  </div>
+                                </div>
+                              );
+                            }
 
                             if (!isImage) {
                               return (
@@ -603,7 +719,46 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                             )}
                           </MessageAction>
                         </MessageActions>
-                      ) : null}
+                      ) : mode === "video" ? (
+                <>
+                  <PromptInputSelect value={videoResolution} onValueChange={setVideoResolution}>
+                    <PromptInputSelectTrigger
+                      aria-label="Video resolution"
+                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
+                    >
+                      <RatioIcon className="size-3 text-muted-foreground" />
+                      <PromptInputSelectValue />
+                    </PromptInputSelectTrigger>
+                    <PromptInputSelectContent align="start">
+                      {VIDEO_RESOLUTIONS.map((res) => (
+                        <PromptInputSelectItem key={res} value={res}>
+                          {res}
+                        </PromptInputSelectItem>
+                      ))}
+                    </PromptInputSelectContent>
+                  </PromptInputSelect>
+
+                  <PromptInputSelect
+                    value={String(videoFrames)}
+                    onValueChange={(val) => setVideoFrames(Number(val))}
+                  >
+                    <PromptInputSelectTrigger
+                      aria-label="Number of frames"
+                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
+                    >
+                      <VideoIcon className="size-3 text-muted-foreground" />
+                      <PromptInputSelectValue />
+                    </PromptInputSelectTrigger>
+                    <PromptInputSelectContent align="start">
+                      {VIDEO_FRAMES.map((frames) => (
+                        <PromptInputSelectItem key={frames} value={String(frames)}>
+                          {frames} frames
+                        </PromptInputSelectItem>
+                      ))}
+                    </PromptInputSelectContent>
+                  </PromptInputSelect>
+                </>
+              ) : null}
                     </div>
                   </div>
                 </Message>
@@ -611,27 +766,45 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
             })
           )}
 
-          {isGeneratingImage ? (
+          {isGeneratingImage || isGeneratingVideo ? (
             <div className="flex items-start gap-3.5 animate-in fade-in duration-300">
               <MortagiAvatar pulsing />
               <div className="w-full space-y-2.5">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <WandSparklesIcon className="size-3.5 animate-pulse" />
+                  {isGeneratingVideo ? (
+                    <VideoIcon className="size-3.5 animate-pulse" />
+                  ) : (
+                    <WandSparklesIcon className="size-3.5 animate-pulse" />
+                  )}
                   <Shimmer className="text-sm font-medium">
-                    {isEditingImage ? "Editing image…" : "Creating image…"}
+                    {isGeneratingVideo
+                      ? "Creating video…"
+                      : isEditingImage
+                        ? "Editing image…"
+                        : "Creating image…"}
                   </Shimmer>
                 </div>
                 <div
-                  className={`image-skeleton-sweep relative w-full overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-muted via-accent/40 to-secondary shadow-xs ${aspectClassFor(
-                    aspectRatio,
-                  )}`}
+                  className={`image-skeleton-sweep relative w-full overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-muted via-accent/40 to-secondary shadow-xs ${
+                    isGeneratingVideo
+                      ? videoResolution === "704*1280"
+                        ? "aspect-[9/16] max-w-[260px]"
+                        : "aspect-video max-w-md"
+                      : aspectClassFor(aspectRatio)
+                  }`}
                 >
                   <div className="flex size-full flex-col items-center justify-center gap-2.5 p-6 text-center backdrop-blur-xl">
                     <div className="grid size-11 animate-pulse place-items-center rounded-2xl border border-border/60 bg-background/60 shadow-2xs backdrop-blur-sm">
-                      <ImageIcon className="size-5 text-muted-foreground/80" />
+                      {isGeneratingVideo ? (
+                        <VideoIcon className="size-5 text-muted-foreground/80" />
+                      ) : (
+                        <ImageIcon className="size-5 text-muted-foreground/80" />
+                      )}
                     </div>
                     <span className="text-xs font-medium text-muted-foreground/85">
-                      Generating with {IMAGE_MODELS.find((m) => m.id === imageModel)?.label ?? "AI"}
+                      {isGeneratingVideo
+                        ? "Generating with Wan2.2 TI2V-5B"
+                        : `Generating with ${IMAGE_MODELS.find((m) => m.id === imageModel)?.label ?? "AI"}`}
                     </span>
                   </div>
                 </div>
@@ -666,9 +839,11 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
             placeholder={
               mode === "image"
                 ? "Describe the image you want to create…"
-                : mode === "agentic"
-                  ? "Give Mortagi an agentic task…"
-                  : "Ask Mortagi"
+                : mode === "video"
+                  ? "Describe the video to create (or attach an image)…"
+                  : mode === "agentic"
+                    ? "Give Mortagi an agentic task…"
+                    : "Ask Mortagi"
             }
             className="min-h-[56px] text-[15px]"
           />
@@ -723,6 +898,12 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                       Image
                     </span>
                   </PromptInputSelectItem>
+                  <PromptInputSelectItem value="video">
+                    <span className="flex items-center gap-2">
+                      <VideoIcon className="size-3.5" />
+                      Video
+                    </span>
+                  </PromptInputSelectItem>
                 </PromptInputSelectContent>
               </PromptInputSelect>
 
@@ -764,6 +945,45 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                     </PromptInputSelect>
                   )}
                 </>
+              ) : mode === "video" ? (
+                <>
+                  <PromptInputSelect value={videoResolution} onValueChange={setVideoResolution}>
+                    <PromptInputSelectTrigger
+                      aria-label="Video resolution"
+                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
+                    >
+                      <RatioIcon className="size-3 text-muted-foreground" />
+                      <PromptInputSelectValue />
+                    </PromptInputSelectTrigger>
+                    <PromptInputSelectContent align="start">
+                      {VIDEO_RESOLUTIONS.map((res) => (
+                        <PromptInputSelectItem key={res} value={res}>
+                          {res}
+                        </PromptInputSelectItem>
+                      ))}
+                    </PromptInputSelectContent>
+                  </PromptInputSelect>
+
+                  <PromptInputSelect
+                    value={String(videoFrames)}
+                    onValueChange={(val) => setVideoFrames(Number(val))}
+                  >
+                    <PromptInputSelectTrigger
+                      aria-label="Number of frames"
+                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
+                    >
+                      <VideoIcon className="size-3 text-muted-foreground" />
+                      <PromptInputSelectValue />
+                    </PromptInputSelectTrigger>
+                    <PromptInputSelectContent align="start">
+                      {VIDEO_FRAMES.map((frames) => (
+                        <PromptInputSelectItem key={frames} value={String(frames)}>
+                          {frames} frames
+                        </PromptInputSelectItem>
+                      ))}
+                    </PromptInputSelectContent>
+                  </PromptInputSelect>
+                </>
               ) : null}
             </PromptInputTools>
 
@@ -778,7 +998,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                       : "Voice input (Groq Whisper)"
                 }
                 aria-label={isRecording ? "Stop recording" : "Voice input"}
-                disabled={isTranscribing || isGeneratingImage}
+                disabled={isTranscribing || isGeneratingImage || isGeneratingVideo}
                 onClick={() => void handleToggleRecording()}
                 className={`size-8 rounded-full border transition-all ${
                   isRecording
@@ -799,7 +1019,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                 status={effectiveStatus}
                 className="size-8 rounded-full shadow-xs transition-transform active:scale-95"
                 onStop={() => {
-                  if (!isGeneratingImage) void stop();
+                  if (!isGeneratingImage && !isGeneratingVideo) void stop();
                 }}
               >
                 {effectiveStatus === "submitted" ? (
@@ -824,6 +1044,8 @@ function EmptyState({ mode }: { mode: ComposerMode }) {
       <div className="grid size-20 place-items-center rounded-2xl border border-border bg-card p-2 shadow-composer">
         {mode === "image" ? (
           <WandSparklesIcon className="size-8 text-primary" />
+        ) : mode === "video" ? (
+          <VideoIcon className="size-8 text-primary" />
         ) : mode === "agentic" ? (
           <BotIcon className="size-8 text-primary" />
         ) : (
@@ -834,16 +1056,20 @@ function EmptyState({ mode }: { mode: ComposerMode }) {
         <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
           {mode === "image"
             ? "What would you like to create?"
-            : mode === "agentic"
-              ? "What task should Mortagi tackle?"
-              : "How can I help today?"}
+            : mode === "video"
+              ? "What video would you like to generate?"
+              : mode === "agentic"
+                ? "What task should Mortagi tackle?"
+                : "How can I help today?"}
         </h1>
         <p className="text-sm text-muted-foreground">
           {mode === "image"
             ? "Describe any scene — Mortagi generates visuals right here in chat."
-            : mode === "agentic"
-              ? "Powered by SenseNova Agentic mode — multi-step reasoning and MCP tool execution."
-              : "Ask anything, upload docs or images, or switch modes below."}
+            : mode === "video"
+              ? "Powered by Wan2.2 TI2V-5B — Text-to-Video and Image-to-Video right in chat."
+              : mode === "agentic"
+                ? "Powered by SenseNova Agentic mode — multi-step reasoning and MCP tool execution."
+                : "Ask anything, upload docs or images, or switch modes below."}
         </p>
       </div>
     </div>
