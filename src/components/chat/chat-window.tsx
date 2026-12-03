@@ -75,8 +75,6 @@ const IMAGE_MODELS = [
 ] as const;
 
 const ASPECT_RATIOS = ["16:9", "1:1", "9:16"] as const;
-const VIDEO_RESOLUTIONS = ["1280*704", "704*1280"] as const;
-const VIDEO_FRAMES = [17, 25, 33, 49, 65, 81] as const;
 
 function aspectClassFor(ratio: string): string {
   if (ratio === "1:1") return "aspect-square max-w-sm";
@@ -157,8 +155,6 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [imageModel, setImageModel] = useState<string>("huggingface/qwen-image-2-1");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
-  const [videoResolution, setVideoResolution] = useState<string>("1280*704");
-  const [videoFrames, setVideoFrames] = useState<number>(17);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [isEditingImage, setIsEditingImage] = useState(false);
   const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
@@ -404,9 +400,9 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt,
-          resolution: videoResolution,
-          num_frames: videoFrames,
-          steps: 10,
+          resolution: "1280*704",
+          num_frames: 17,
+          steps: 5,
           seed: 42,
           ...(imageAttachment?.url ? { image: imageAttachment.url } : {}),
         }),
@@ -720,44 +716,10 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                           </MessageAction>
                         </MessageActions>
                       ) : mode === "video" ? (
-                <>
-                  <PromptInputSelect value={videoResolution} onValueChange={setVideoResolution}>
-                    <PromptInputSelectTrigger
-                      aria-label="Video resolution"
-                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
-                    >
-                      <RatioIcon className="size-3 text-muted-foreground" />
-                      <PromptInputSelectValue />
-                    </PromptInputSelectTrigger>
-                    <PromptInputSelectContent align="start">
-                      {VIDEO_RESOLUTIONS.map((res) => (
-                        <PromptInputSelectItem key={res} value={res}>
-                          {res}
-                        </PromptInputSelectItem>
-                      ))}
-                    </PromptInputSelectContent>
-                  </PromptInputSelect>
-
-                  <PromptInputSelect
-                    value={String(videoFrames)}
-                    onValueChange={(val) => setVideoFrames(Number(val))}
-                  >
-                    <PromptInputSelectTrigger
-                      aria-label="Number of frames"
-                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
-                    >
-                      <VideoIcon className="size-3 text-muted-foreground" />
-                      <PromptInputSelectValue />
-                    </PromptInputSelectTrigger>
-                    <PromptInputSelectContent align="start">
-                      {VIDEO_FRAMES.map((frames) => (
-                        <PromptInputSelectItem key={frames} value={String(frames)}>
-                          {frames} frames
-                        </PromptInputSelectItem>
-                      ))}
-                    </PromptInputSelectContent>
-                  </PromptInputSelect>
-                </>
+                <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs font-medium text-foreground">
+                  <CpuIcon className="size-3 text-muted-foreground" />
+                  Wan2.2 TI2V-5B
+                </span>
               ) : null}
                     </div>
                   </div>
@@ -786,11 +748,7 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                 </div>
                 <div
                   className={`image-skeleton-sweep relative w-full overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-muted via-accent/40 to-secondary shadow-xs ${
-                    isGeneratingVideo
-                      ? videoResolution === "704*1280"
-                        ? "aspect-[9/16] max-w-[260px]"
-                        : "aspect-video max-w-md"
-                      : aspectClassFor(aspectRatio)
+                    isGeneratingVideo ? "aspect-video max-w-md" : aspectClassFor(aspectRatio)
                   }`}
                 >
                   <div className="flex size-full flex-col items-center justify-center gap-2.5 p-6 text-center backdrop-blur-xl">
@@ -946,44 +904,10 @@ export function ChatWindow({ threadId, initialMessages, onThreadsChanged }: Chat
                   )}
                 </>
               ) : mode === "video" ? (
-                <>
-                  <PromptInputSelect value={videoResolution} onValueChange={setVideoResolution}>
-                    <PromptInputSelectTrigger
-                      aria-label="Video resolution"
-                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
-                    >
-                      <RatioIcon className="size-3 text-muted-foreground" />
-                      <PromptInputSelectValue />
-                    </PromptInputSelectTrigger>
-                    <PromptInputSelectContent align="start">
-                      {VIDEO_RESOLUTIONS.map((res) => (
-                        <PromptInputSelectItem key={res} value={res}>
-                          {res}
-                        </PromptInputSelectItem>
-                      ))}
-                    </PromptInputSelectContent>
-                  </PromptInputSelect>
-
-                  <PromptInputSelect
-                    value={String(videoFrames)}
-                    onValueChange={(val) => setVideoFrames(Number(val))}
-                  >
-                    <PromptInputSelectTrigger
-                      aria-label="Number of frames"
-                      className="h-8 w-auto shrink-0 gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs"
-                    >
-                      <VideoIcon className="size-3 text-muted-foreground" />
-                      <PromptInputSelectValue />
-                    </PromptInputSelectTrigger>
-                    <PromptInputSelectContent align="start">
-                      {VIDEO_FRAMES.map((frames) => (
-                        <PromptInputSelectItem key={frames} value={String(frames)}>
-                          {frames} frames
-                        </PromptInputSelectItem>
-                      ))}
-                    </PromptInputSelectContent>
-                  </PromptInputSelect>
-                </>
+                <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-2.5 text-xs font-medium text-foreground">
+                  <CpuIcon className="size-3 text-muted-foreground" />
+                  Wan2.2 TI2V-5B
+                </span>
               ) : null}
             </PromptInputTools>
 

@@ -64,7 +64,7 @@ export const Route = createFileRoute("/api/videos")({
         const numFrames = normalizeFrameCount(payload.num_frames);
         const steps = Math.max(
           5,
-          Math.min(50, typeof payload.steps === "number" && Number.isFinite(payload.steps) ? Math.round(payload.steps) : 10),
+          Math.min(50, typeof payload.steps === "number" && Number.isFinite(payload.steps) ? Math.round(payload.steps) : 5),
         );
         const seed = typeof payload.seed === "number" && Number.isFinite(payload.seed) ? Math.round(payload.seed) : 42;
         const inputImage = payload.image?.trim();
